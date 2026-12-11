@@ -24,7 +24,7 @@ def main() -> None:
     print(df.isnull().sum().sum(), "missing cells in total\n")
 
     print("=== 5. BLANK TEXT VALUES (hidden missing data) ===")
-    text_columns = df.select_dtypes(include="object")
+    text_columns = df.select_dtypes(include="str")
     blank_counts = text_columns.apply(lambda col: col.str.strip().eq("").sum())
     blank_counts = blank_counts[blank_counts > 0]
     print(blank_counts if not blank_counts.empty else "None found", "\n")
