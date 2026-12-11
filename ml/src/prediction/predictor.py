@@ -14,6 +14,7 @@ ARTIFACTS_DIR = PROJECT_ROOT / "ml" / "artifacts"
 DEFAULT_LOW_THRESHOLD = 0.30    # below this -> Low Risk
 DEFAULT_HIGH_THRESHOLD = 0.60   # at or above this -> High Risk
 DECISION_THRESHOLD = 0.50       # probability needed for predicted_class = 1
+MIN_EFFECT_PCT_POINTS = 1.0     # hide factors that move the risk by less than this
 
 
 def find_latest_model(artifacts_dir: Path = ARTIFACTS_DIR) -> Path:
