@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]  # config.py -> app -> backend -> root
@@ -14,9 +15,19 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    database_url: str            # required: the app refuses to start without it
+    database_url: str
     environment: str = "development"
-    sql_echo: bool = False       # True prints every SQL statement (great for learning)
+    sql_echo: bool = False
+
+    secret_key: str = Field(min_length=32)
+    access_token_expire_minutes: int = Field(default=60, gt=0)
+
+    @field_validator("secret_key")
+    @classmethod
+    def reject_placeholder_secret(cls, value: str) -> str:
+        if value.startswith("CHANGE_ME"):
+            raise ValueError("SECRET_KEY still has the placeholder value; generate a real one.")
+        return value
 
 
 settings = Settings()
