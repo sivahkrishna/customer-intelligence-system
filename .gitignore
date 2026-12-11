@@ -1,0 +1,21 @@
+# Environment and secrets
+.venv/
+.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Data and artifacts
+data/raw/*
+data/processed/*
+storage/uploads/*
+ml/artifacts/*
+!ml/artifacts/.gitkeep
+!data/raw/.gitkeep
+
+# OS / editor
+.DS_Store
+.vscode/
