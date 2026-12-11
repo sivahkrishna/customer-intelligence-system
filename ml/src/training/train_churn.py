@@ -26,6 +26,12 @@ ARTIFACTS_DIR = PROJECT_ROOT / "ml" / "artifacts"
 CV_SCORING = ["roc_auc", "recall", "precision", "f1"]
 SELECTION_RULE = "Highest mean 5-fold cross-validated ROC-AUC on the training set"
 
+def compute_reference_values(X_train, numeric_cols, categorical_cols) -> dict:
+    """Typical value per feature, from TRAINING data only (used for explanations)."""
+    reference = {col: float(X_train[col].median()) for col in numeric_cols}
+    reference.update({col: str(X_train[col].mode().iloc[0]) for col in categorical_cols})
+    return reference
+
 
 def get_candidate_models() -> dict:
     """The models we compare. All use a fixed random_state for reproducibility."""
@@ -46,7 +52,7 @@ def get_candidate_models() -> dict:
 
 
 def save_artifacts(pipeline, model_name, cv_metrics, test_metrics,
-                   numeric_cols, categorical_cols, n_train, n_test) -> tuple:
+                   numeric_cols, categorical_cols, n_train, n_test,reference_values) -> tuple:
     """Save the fitted pipeline (.joblib) and its metadata (.json)."""
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     version = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -67,6 +73,7 @@ def save_artifacts(pipeline, model_name, cv_metrics, test_metrics,
         "test_rows": n_test,
         "numeric_features": numeric_cols,
         "categorical_features": categorical_cols,
+        "reference_values": reference_values,
         "cv_metrics": {k: float(v) for k, v in cv_metrics.items()},
         "test_metrics": test_metrics,
     }
@@ -135,6 +142,7 @@ def main() -> None:
     model_path, metadata_path = save_artifacts(
         fitted[best_name], best_name, cv_metrics.to_dict(), best_test,
         numeric_cols, categorical_cols, len(X_train), len(X_test),
+        compute_reference_values(X_train, numeric_cols, categorical_cols),
     )
     print("=== SAVED ARTIFACTS ===")
     print(model_path)
