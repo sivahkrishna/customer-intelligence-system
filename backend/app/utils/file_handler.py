@@ -69,9 +69,27 @@ def resolve_stored_path(relative_path: str) -> Path:
         raise ValueError("Stored file path escapes the upload directory.")
     return candidate
 
-
 def delete_stored_file(relative_path: str) -> None:
+    """Delete the stored CSV and every file derived from it (cleaned copy, report)."""
     try:
-        resolve_stored_path(relative_path).unlink(missing_ok=True)
+        path = resolve_stored_path(relative_path)
+        for sibling in path.parent.glob(f"{path.stem}.*"):
+            sibling.unlink(missing_ok=True)
     except (OSError, ValueError):
-        logger.exception("Could not delete stored file %s", relative_path)
+        logger.exception("Could not delete stored files for %s", relative_path)
+
+def derived_path(relative_path: str, suffix: str) -> Path:
+    """Path of a file derived from an upload, e.g. '<uuid>.cleaned.csv' next to '<uuid>.csv'."""
+    original = resolve_stored_path(relative_path)
+    return original.with_name(f"{original.stem}{suffix}")
+
+
+def write_atomic(path: Path, write) -> None:
+    """Write via a temp file, then rename, so readers never see a half-written file.
+    'write' is a function that receives the temp path and writes to it."""
+    temp = path.with_name(path.name + ".part")
+    try:
+        write(temp)
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
