@@ -6,6 +6,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from ml.src.preprocessing.transformers import IQRClipper
 
 TARGET = "Churn"
 ID_COLUMN = "customerID"
@@ -74,17 +75,20 @@ def get_feature_lists(X: pd.DataFrame) -> tuple[list[str], list[str]]:
     return numeric, categorical
 
 
-def build_preprocessor(numeric_cols: list[str], categorical_cols: list[str]) -> ColumnTransformer:
+def build_preprocessor(
+    numeric_cols: list[str], categorical_cols: list[str], clip_outliers: bool = False
+) -> ColumnTransformer:
     """Build an UNFITTED preprocessor. Fit it on training data only."""
-    numeric_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler()),
-    ])
+    numeric_steps = [("imputer", SimpleImputer(strategy="median"))]
+    if clip_outliers:
+        numeric_steps.append(("outlier_clipper", IQRClipper()))
+    numeric_steps.append(("scaler", StandardScaler()))
+
     categorical_pipeline = Pipeline([
         ("imputer", SimpleImputer(strategy="most_frequent")),
         ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
     ])
     return ColumnTransformer([
-        ("num", numeric_pipeline, numeric_cols),
+        ("num", Pipeline(numeric_steps), numeric_cols),
         ("cat", categorical_pipeline, categorical_cols),
     ])

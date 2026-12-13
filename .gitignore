@@ -19,3 +19,5 @@ ml/artifacts/*
 # OS / editor
 .DS_Store
 .vscode/!storage/uploads/.gitkeep
+storage/models/*
+!storage/models/.gitkeep

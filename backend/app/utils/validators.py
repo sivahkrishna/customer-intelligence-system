@@ -73,3 +73,12 @@ def validate_column_selection(
             raise BadRequestError(
                 f"Target column '{target_column}' must have exactly 2 classes (found {classes})."
             )
+
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def neutralize_spreadsheet_formulas(series: pd.Series) -> pd.Series:
+    """Stop Excel/Sheets from running text that starts like a formula (CSV injection)."""
+    return series.map(
+        lambda v: "'" + v if isinstance(v, str) and v.startswith(FORMULA_PREFIXES) else v
+    )

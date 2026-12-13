@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from backend.app.models import Dataset, User
 from backend.app.utils import file_handler, profiling, validators
+from backend.app.utils import file_handler, model_store, profiling, validators
 
 
 def _blank_to_none(value: str | None) -> str | None:
@@ -126,8 +127,11 @@ def update_columns(db: Session, dataset: Dataset, changes: dict) -> Dataset:
 
 
 def delete_dataset(db: Session, dataset: Dataset) -> None:
-    """Delete the DB row first (children go with it via ON DELETE CASCADE), then the file."""
+    """Delete the DB row first (children go with it via ON DELETE CASCADE), then every file."""
     relative_path = dataset.file_path
+    model_paths = [model.model_path for model in dataset.ml_models]
     db.delete(dataset)
     db.commit()
     file_handler.delete_stored_file(relative_path)
+    for model_path in model_paths:
+        model_store.delete_model_files(model_path)

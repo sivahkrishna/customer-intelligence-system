@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from ml.src.data.loader import PROJECT_ROOT
@@ -29,7 +30,9 @@ def find_latest_model(artifacts_dir: Path = ARTIFACTS_DIR) -> Path:
 
 
 def _to_python(value):
-    """Convert NumPy scalars to plain Python values."""
+    """Convert NumPy scalars to plain Python values; missing values become None."""
+    if value is not None and not isinstance(value, str) and pd.isna(value):
+        return None
     return value.item() if hasattr(value, "item") else value
 
 
@@ -66,7 +69,8 @@ class ChurnPredictor:
             # Text like "" or "abc" becomes NaN; the pipeline's imputer handles NaN
             X[col] = pd.to_numeric(X[col], errors="coerce").astype(float)
         for col in self.categorical_features:
-            X[col] = X[col].map(lambda v: v.strip() if isinstance(v, str) else v)
+            # Trim spaces; empty text becomes missing, exactly as cleaning did in training
+            X[col] = X[col].map(lambda v: (v.strip() or np.nan) if isinstance(v, str) else v)
         return X
 
     def risk_category(self, probability: float) -> str:
