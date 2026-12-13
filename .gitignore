@@ -18,4 +18,4 @@ ml/artifacts/*
 
 # OS / editor
 .DS_Store
-.vscode/
+.vscode/!storage/uploads/.gitkeep

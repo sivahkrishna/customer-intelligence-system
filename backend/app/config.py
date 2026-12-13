@@ -21,6 +21,8 @@ class Settings(BaseSettings):
 
     secret_key: str = Field(min_length=32)
     access_token_expire_minutes: int = Field(default=60, gt=0)
+    upload_dir: Path = PROJECT_ROOT / "storage" / "uploads"
+    max_upload_mb: int = Field(default=20, gt=0, le=200)
 
     @field_validator("secret_key")
     @classmethod
