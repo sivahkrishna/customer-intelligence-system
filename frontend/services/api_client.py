@@ -5,6 +5,8 @@ import requests
 
 DEFAULT_TIMEOUT = 30   # seconds
 UPLOAD_TIMEOUT = 120
+TRAIN_TIMEOUT = 900   # training can take minutes
+BULK_TIMEOUT = 300
 
 
 class ApiError(Exception):
@@ -143,3 +145,46 @@ class ApiClient:
 
     def get_distributions(self, dataset_id: int) -> dict:
         return self._request("GET", f"/api/analytics/{dataset_id}/distributions").json()
+
+        # ---- machine learning ----
+    def train_models(self, dataset_id: int, models: list[str] | None = None, cv_folds: int = 5,
+                     test_size: float = 0.2, clip_outliers: bool = False) -> dict:
+        body = {"models": models or None, "cv_folds": cv_folds,
+                "test_size": test_size, "clip_outliers": clip_outliers}
+        return self._request("POST", f"/api/ml/{dataset_id}/train", json=body,
+                             timeout=TRAIN_TIMEOUT).json()
+
+    def list_models(self, dataset_id: int, page: int = 1, page_size: int = 50) -> dict:
+        params = {"page": page, "page_size": page_size}
+        return self._request("GET", f"/api/ml/{dataset_id}/models", params=params).json()
+
+    def get_model_metrics(self, model_id: int) -> dict:
+        return self._request("GET", f"/api/ml/models/{model_id}/metrics").json()
+
+    def predict(self, model_id: int, customer: dict, low_threshold: float,
+                high_threshold: float, explain: bool = True) -> dict:
+        body = {"customer": customer, "low_threshold": low_threshold,
+                "high_threshold": high_threshold, "explain": explain}
+        return self._request("POST", f"/api/ml/models/{model_id}/predict", json=body).json()
+
+    def bulk_predict(self, model_id: int, filename: str, content: bytes, low_threshold: float,
+                     high_threshold: float, save_results: bool = True) -> tuple[bytes, int]:
+        """Returns (the CSV report as bytes, number of rows saved to the database)."""
+        response = self._request(
+            "POST", f"/api/ml/models/{model_id}/bulk-predict",
+            files={"file": (filename, content, "text/csv")},
+            data={"low_threshold": low_threshold, "high_threshold": high_threshold,
+                  "save_results": str(save_results).lower()},
+            timeout=BULK_TIMEOUT,
+        )
+        return response.content, int(response.headers.get("X-Rows-Saved", 0))
+
+    # ---- segmentation ----
+    def run_segmentation(self, dataset_id: int, features: list[str] | None = None,
+                         n_clusters: int | None = None) -> dict:
+        body = {"features": features or None, "n_clusters": n_clusters}
+        return self._request("POST", f"/api/segmentation/{dataset_id}/run", json=body,
+                             timeout=UPLOAD_TIMEOUT).json()
+
+    def get_segmentation_summary(self, dataset_id: int) -> dict:
+        return self._request("GET", f"/api/segmentation/{dataset_id}/summary").json()

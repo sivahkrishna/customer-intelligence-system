@@ -24,6 +24,8 @@ if session.is_logged_in():
         st.Page("pages/2_Datasets.py", title="Datasets", icon="📁", default=True),
         st.Page("pages/3_Data_Cleaning.py", title="Data Cleaning", icon="🧹"),
         st.Page("pages/4_Exploratory_Analysis.py", title="Exploratory Analysis", icon="🔍"),
+        st.Page("pages/5_Churn_Prediction.py", title="Churn Prediction", icon="🎯"),
+        st.Page("pages/6_Customer_Segmentation.py", title="Customer Segmentation", icon="👥"),
         st.Page("pages/8_Settings.py", title="Settings", icon="⚙️"),
     ])
     render_sidebar()

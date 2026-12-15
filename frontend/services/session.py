@@ -113,6 +113,26 @@ def get_cached(kind: str, dataset_id: int, loader, *, spinner: str = "Loading...
         cache[key] = result
     return cache[key]
 
+def get_optional_cached(kind: str, dataset_id: int, loader, *, spinner: str = "Loading..."):
+    """Like get_cached, but a 404 means 'nothing here yet' (returns None, no error shown)."""
+    cache = st.session_state.setdefault("api_cache", {})
+    key = (kind, dataset_id)
+    if key not in cache:
+        try:
+            with st.spinner(spinner):
+                cache[key] = loader(dataset_id)
+        except AuthExpired:
+            expire_session()
+        except ApiError as error:
+            if error.status_code != 404:
+                st.error(error.message)
+            return None
+    return cache[key]
+
+
+def store_cached(kind: str, dataset_id: int, value) -> None:
+    st.session_state.setdefault("api_cache", {})[(kind, dataset_id)] = value
+
 
 def clear_dataset_cache(dataset_id: int) -> None:
     """Forget everything cached for a dataset (call after anything that changes its data)."""

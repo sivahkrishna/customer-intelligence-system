@@ -141,3 +141,135 @@ def target_correlation_bar(items: list[dict], target_name: str) -> go.Figure:
     ))
     fig.update_xaxes(title=f"Correlation with {target_name}", range=[-1, 1])
     return _style(fig, f"Which numeric columns move with {target_name}?", 320)
+
+# ---------------------------------------------------------------- model evaluation
+def model_comparison_chart(rows: list[dict], selected: str) -> go.Figure:
+    metrics = {"test_roc_auc": "ROC-AUC", "test_recall": "Recall", "test_precision": "Precision",
+               "test_f1": "F1", "test_accuracy": "Accuracy"}
+    table = pd.DataFrame(rows).melt(id_vars="model", value_vars=list(metrics),
+                                    var_name="metric", value_name="score")
+    table["metric"] = table["metric"].map(metrics)
+    table["model"] = table["model"].map(lambda m: f"{m} ★" if m == selected else m)
+    fig = px.bar(table, x="model", y="score", color="metric", barmode="group", text="score")
+    fig.update_traces(texttemplate="%{text:.2f}")
+    fig.update_yaxes(range=[0, 1.05], title="Score on the held-out test set")
+    fig.update_xaxes(title=None)
+    return _style(fig, "Model comparison (★ = selected model)", 420)
+
+
+def confusion_matrix_chart(matrix: list[list[int]], negative: str, positive: str) -> go.Figure:
+    text = []
+    for row in matrix:
+        total = sum(row) or 1
+        text.append([f"{value:,}<br>{value / total:.0%} of row" for value in row])
+    fig = go.Figure(go.Heatmap(
+        z=matrix,
+        x=[f"Predicted: {negative}", f"Predicted: {positive}"],
+        y=[f"Actual: {negative}", f"Actual: {positive}"],
+        text=text, texttemplate="%{text}", colorscale="Blues", showscale=False,
+        hovertemplate="%{y}, %{x}: %{z}<extra></extra>",
+    ))
+    fig.update_yaxes(autorange="reversed")
+    return _style(fig, "Confusion matrix (test set)")
+
+
+def roc_chart(fpr: list[float], tpr: list[float], auc: float) -> go.Figure:
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=fpr, y=tpr, mode="lines", name=f"Model (AUC {auc:.3f})",
+                             line=dict(color=PRIMARY, width=3)))
+    fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Random guess (AUC 0.5)",
+                             line=dict(color="#9ca3af", dash="dash")))
+    fig.update_xaxes(title="False positive rate (loyal customers wrongly flagged)", range=[0, 1])
+    fig.update_yaxes(title="True positive rate (churners caught)", range=[0, 1.02])
+    fig.update_layout(legend=dict(x=0.35, y=0.08))
+    return _style(fig, "ROC curve (test set)")
+
+
+# ---------------------------------------------------------------- predictions
+def risk_gauge(probability: float, low: float, high: float) -> go.Figure:
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number", value=round(probability * 100, 1), number={"suffix": "%"},
+        title={"text": "Churn probability"},
+        gauge={
+            "axis": {"range": [0, 100]}, "bar": {"color": "#111827"},
+            "steps": [
+                {"range": [0, low * 100], "color": "#bbf7d0"},
+                {"range": [low * 100, high * 100], "color": "#fde68a"},
+                {"range": [high * 100, 100], "color": "#fecaca"},
+            ],
+        },
+    ))
+    fig.update_layout(template="plotly_white", height=280, margin=dict(l=20, r=20, t=60, b=10))
+    return fig
+
+
+def factors_chart(factors: list[dict]) -> go.Figure:
+    labels = [f"{f['feature']} = {f['customer_value']}" for f in factors]
+    values = [f["effect_pct_points"] for f in factors]
+    fig = go.Figure(go.Bar(
+        x=values, y=labels, orientation="h", text=[f"{v:+.1f}" for v in values],
+        marker_color=[DANGER if v > 0 else "#16a34a" for v in values],
+    ))
+    fig.update_xaxes(title="Change in churn probability compared with a typical customer (percentage points)")
+    fig.update_yaxes(autorange="reversed")
+    return _style(fig, "What moves this customer's risk?", 300)
+
+
+def risk_distribution_bar(counts: dict[str, int]) -> go.Figure:
+    order = ["Low Risk", "Medium Risk", "High Risk"]
+    colors = ["#16a34a", "#f59e0b", DANGER]
+    values = [counts.get(name, 0) for name in order]
+    fig = go.Figure(go.Bar(x=order, y=values, marker_color=colors, text=values))
+    fig.update_yaxes(title="Customers", rangemode="tozero")
+    return _style(fig, "Customers by risk category", 320)
+
+
+# ---------------------------------------------------------------- segmentation
+def k_scores_chart(k_scores: list[dict], column: str, chosen_k: int, title: str, y_title: str) -> go.Figure:
+    table = pd.DataFrame(k_scores)
+    fig = px.line(table, x="k", y=column, markers=True)
+    chosen = table[table["k"] == chosen_k]
+    fig.add_trace(go.Scatter(x=chosen["k"], y=chosen[column], mode="markers",
+                             marker=dict(size=14, color=DANGER), name="Chosen k"))
+    fig.update_xaxes(dtick=1, title="Number of segments (k)")
+    fig.update_yaxes(title=y_title)
+    fig.update_layout(showlegend=False)
+    return _style(fig, title, 320)
+
+
+def segment_size_bar(segments: list[dict]) -> go.Figure:
+    fig = px.bar(pd.DataFrame(segments), x="segment_name", y="customers",
+                 text="share_of_customers_pct")
+    fig.update_traces(marker_color=PRIMARY, texttemplate="%{text:.1f}%")
+    fig.update_xaxes(title=None)
+    fig.update_yaxes(title="Customers")
+    return _style(fig, "Customers per segment")
+
+
+def segment_comparison_chart(segments: list[dict]) -> go.Figure | None:
+    first = segments[0]
+    metrics = [k for k in first if k.startswith("avg_")]
+    metrics += [k for k in ("share_of_monthly_revenue_pct", "churn_rate_pct") if k in first]
+    if not metrics:
+        return None
+    table = pd.DataFrame(segments).melt(id_vars="segment_name", value_vars=metrics,
+                                        var_name="metric", value_name="value")
+    table["metric"] = (table["metric"].str.replace("avg_", "Average ", regex=False)
+                       .str.replace("_pct", " (%)", regex=False)
+                       .str.replace("_", " ", regex=False))
+    fig = px.bar(table, x="segment_name", y="value", color="segment_name",
+                 facet_col="metric", facet_col_wrap=3, text_auto=".1f")
+    fig.update_yaxes(matches=None, showticklabels=True)   # each panel keeps its own scale
+    fig.update_xaxes(showticklabels=False, title=None)    # the legend names the segments
+    fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
+    fig.update_layout(legend_title_text="Segment")
+    rows = -(-len(metrics) // 3)  # ceiling division
+    return _style(fig, "Segment comparison", 330 * rows + 90)
+
+
+def segment_scatter(points: list[dict], explained: float) -> go.Figure:
+    fig = px.scatter(pd.DataFrame(points), x="x", y="y", color="segment", opacity=0.55)
+    fig.update_xaxes(title="Component 1")
+    fig.update_yaxes(title="Component 2")
+    fig.update_layout(legend_title_text="Segment")
+    return _style(fig, f"Customers in 2D (this view keeps {explained:.0f}% of the variation)", 460)
