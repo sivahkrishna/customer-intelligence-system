@@ -53,6 +53,14 @@ expect "seg: text feature"         400 -X POST "$API/segmentation/1/run" -H "$AU
 expect "seg: one feature only"     422 -X POST "$API/segmentation/1/run" -H "$AUTH" -H "$JSON" -d '{"features":["tenure"]}'
 expect "seg: k out of range"       422 -X POST "$API/segmentation/1/run" -H "$AUTH" -H "$JSON" -d '{"n_clusters":1}'
 
+echo "--- AI insights ---"
+expect "insight provider status"   200 "$API/insights/status" -H "$AUTH"
+expect "generate (template)"       200 -X POST "$API/insights/1/generate" -H "$AUTH" -H "$JSON" -d '{"use_ai":false}'
+expect "get saved insights"        200 "$API/insights/1" -H "$AUTH"
+expect "generate with AI requested" 200 -X POST "$API/insights/1/generate" -H "$AUTH" -H "$JSON" -d '{"use_ai":true}'
+expect "AI cooldown"               429 -X POST "$API/insights/1/generate" -H "$AUTH" -H "$JSON" -d '{"use_ai":true}'
+expect "template still allowed"    200 -X POST "$API/insights/1/generate" -H "$AUTH" -H "$JSON" -d '{}'
+
 echo "--- ownership: another user must see nothing ---"
 expect "other user: dataset"       404 "$API/datasets/1" -H "$OTHER"
 expect "other user: analytics"     404 "$API/analytics/1/overview" -H "$OTHER"
@@ -61,5 +69,7 @@ expect "other user: metrics"       404 "$API/ml/models/$MODEL_ID/metrics" -H "$O
 expect "other user: predict"       404 -X POST "$API/ml/models/$MODEL_ID/predict" -H "$OTHER" -H "$JSON" -d "$CUSTOMER"
 expect "other user: segmentation"  404 "$API/segmentation/1/summary" -H "$OTHER"
 expect "other user: prediction summary" 404 "$API/ml/1/predictions/summary" -H "$OTHER"
+expect "other user: generate insights" 404 -X POST "$API/insights/1/generate" -H "$OTHER" -H "$JSON" -d '{}'
+expect "other user: read insights"     404 "$API/insights/1" -H "$OTHER"
 
 echo; echo "$FAILS check(s) failed"

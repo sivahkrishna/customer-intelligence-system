@@ -194,3 +194,14 @@ class ApiClient:
         if model_id:
             params["model_id"] = model_id
         return self._request("GET", f"/api/ml/{dataset_id}/predictions/summary", params=params).json()
+
+        # ---- AI insights ----
+    def get_insight_status(self) -> dict:
+        return self._request("GET", "/api/insights/status").json()
+
+    def generate_insights(self, dataset_id: int, use_ai: bool = False) -> dict:
+        return self._request("POST", f"/api/insights/{dataset_id}/generate",
+                             json={"use_ai": use_ai}, timeout=UPLOAD_TIMEOUT).json()
+
+    def get_insights(self, dataset_id: int) -> dict:
+        return self._request("GET", f"/api/insights/{dataset_id}").json()

@@ -39,6 +39,9 @@ class ConflictError(AppError):
 class PayloadTooLargeError(AppError):
     status_code = 413
 
+class TooManyRequestsError(AppError):
+    status_code = 429
+
 
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)

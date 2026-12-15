@@ -44,3 +44,8 @@ if st.button("Check connection"):
     health = session.safe_call(client.health)
     if health:
         st.success(f"Backend status: {health.get('status')}, database: {health.get('database')}")
+
+ai_status = session.safe_call(client.get_insight_status)
+if ai_status:
+    st.write(f"AI provider: `{ai_status['provider']}` "
+             f"({'configured' if ai_status['configured'] else 'not configured: template insights only'})")
