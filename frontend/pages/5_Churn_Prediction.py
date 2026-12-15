@@ -200,6 +200,7 @@ with tab_train:
             if result:
                 session.clear_dataset_cache(dataset["id"])
                 st.session_state["selected_model"][dataset["id"]] = result["trained_model"]["id"]
+                session.clear_cached("pred_summary", dataset["id"])   # the dashboard must re-read saved predictions
                 session.flash(f"Trained model #{result['trained_model']['id']}: "
                               f"{result['trained_model']['model_name']} was selected as the best.")
                 st.rerun()

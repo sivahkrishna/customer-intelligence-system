@@ -4,7 +4,11 @@ import pandas as pd
 from fastapi import UploadFile
 from sqlalchemy import insert
 from sqlalchemy.orm import Session
+from sqlalchemy import func, insert, select
+from sqlalchemy.orm import Session
 
+from backend.app.core.exceptions import BadRequestError, NotFoundError
+from backend.app.models import Dataset, MLModel, Prediction
 from backend.app.core.exceptions import BadRequestError, NotFoundError
 from backend.app.models import MLModel, Prediction
 from backend.app.schemas.ml import PredictRequest
@@ -90,3 +94,70 @@ def bulk_predict(
     report.insert(0, "customer_id", validators.neutralize_spreadsheet_formulas(identifiers))
     report["model_version"] = model.model_version
     return report.to_csv(index=False), saved
+
+RISK_LEVELS = ("Low Risk", "Medium Risk", "High Risk")
+
+
+def summarize_predictions(db: Session, dataset: Dataset, model_id: int | None, top_n: int) -> dict:
+    """Summarise one model's saved predictions. Each customer's MOST RECENT prediction counts once."""
+    if model_id is None:  # default: the model that scored most recently
+        model_id = db.scalar(
+            select(Prediction.model_id)
+            .where(Prediction.dataset_id == dataset.id)
+            .order_by(Prediction.created_at.desc(), Prediction.id.desc())
+            .limit(1)
+        )
+    if model_id is None:
+        raise NotFoundError("No saved predictions yet. Score customers on the Churn Prediction page first.")
+
+    model = db.scalar(select(MLModel).where(MLModel.id == model_id, MLModel.dataset_id == dataset.id))
+    if model is None:
+        raise NotFoundError("Model not found.")
+
+    ranked = (
+        select(
+            Prediction.customer_identifier,
+            Prediction.churn_probability,
+            Prediction.risk_category,
+            Prediction.created_at,
+            func.row_number().over(
+                partition_by=Prediction.customer_identifier,
+                order_by=(Prediction.created_at.desc(), Prediction.id.desc()),
+            ).label("rn"),
+        )
+        .where(Prediction.dataset_id == dataset.id, Prediction.model_id == model.id)
+        .subquery()
+    )
+    latest = select(ranked).where(ranked.c.rn == 1).subquery()
+
+    scored, average, last_scored = db.execute(
+        select(func.count(), func.avg(latest.c.churn_probability), func.max(latest.c.created_at))
+        .select_from(latest)
+    ).one()
+    if not scored:
+        raise NotFoundError("No saved predictions for this model yet.")
+
+    counts = dict(db.execute(
+        select(latest.c.risk_category, func.count()).group_by(latest.c.risk_category)
+    ).all())
+    top = db.execute(
+        select(latest.c.customer_identifier, latest.c.churn_probability, latest.c.risk_category)
+        .order_by(latest.c.churn_probability.desc(), latest.c.customer_identifier)
+        .limit(top_n)
+    ).all()
+
+    return {
+        "model_id": model.id,
+        "model_name": model.model_name,
+        "model_version": model.model_version,
+        "customers_scored": int(scored),
+        "average_churn_probability": round(float(average), 4),
+        "risk_counts": {level: int(counts.get(level, 0)) for level in RISK_LEVELS},
+        "last_scored_at": last_scored,
+        "top_at_risk": [
+            {"customer_identifier": row.customer_identifier,
+             "churn_probability": row.churn_probability,
+             "risk_category": row.risk_category}
+            for row in top
+        ],
+    }

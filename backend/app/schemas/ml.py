@@ -96,3 +96,25 @@ class PredictResponse(BaseModel):
     model_version: str
     top_factors: list[dict[str, Any]] | None = None
     thresholds: dict[str, Any]
+
+class AtRiskCustomer(BaseModel):
+    customer_identifier: str
+    churn_probability: float
+    risk_category: str
+
+
+class PredictionSummary(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    model_id: int
+    model_name: str
+    model_version: str
+    customers_scored: int
+    average_churn_probability: float
+    risk_counts: dict[str, int]
+    last_scored_at: datetime
+    top_at_risk: list[AtRiskCustomer]
+    note: str = (
+        "Counts use each customer's most recent saved prediction from this model. "
+        "Risk categories are as saved when the customers were scored."
+    )

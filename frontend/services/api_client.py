@@ -188,3 +188,9 @@ class ApiClient:
 
     def get_segmentation_summary(self, dataset_id: int) -> dict:
         return self._request("GET", f"/api/segmentation/{dataset_id}/summary").json()
+
+    def get_prediction_summary(self, dataset_id: int, model_id: int | None = None, top: int = 10) -> dict:
+        params = {"top": top}
+        if model_id:
+            params["model_id"] = model_id
+        return self._request("GET", f"/api/ml/{dataset_id}/predictions/summary", params=params).json()

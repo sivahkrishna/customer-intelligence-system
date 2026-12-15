@@ -133,6 +133,10 @@ def get_optional_cached(kind: str, dataset_id: int, loader, *, spinner: str = "L
 def store_cached(kind: str, dataset_id: int, value) -> None:
     st.session_state.setdefault("api_cache", {})[(kind, dataset_id)] = value
 
+def clear_cached(kind: str, dataset_id: int) -> None:
+    """Forget one cached item (for example after new predictions were saved)."""
+    st.session_state.get("api_cache", {}).pop((kind, dataset_id), None)
+
 
 def clear_dataset_cache(dataset_id: int) -> None:
     """Forget everything cached for a dataset (call after anything that changes its data)."""

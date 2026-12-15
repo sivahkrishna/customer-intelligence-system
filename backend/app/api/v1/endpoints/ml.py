@@ -83,3 +83,14 @@ def bulk_predict(
             "X-Rows-Saved": str(saved),
         },
     )
+
+@router.get("/{dataset_id}/predictions/summary", response_model=PredictionSummary)
+def prediction_summary(
+    dataset_id: int, db: DbSession, current_user: CurrentUser,
+    model_id: Annotated[int | None, Query(ge=1)] = None,
+    top: Annotated[int, Query(ge=1, le=50)] = 10,
+):
+    """Risk counts and the highest-risk customers from saved predictions
+    (each customer's most recent prediction from one model)."""
+    dataset = dataset_service.get_owned_dataset(db, dataset_id, current_user)
+    return prediction_service.summarize_predictions(db, dataset, model_id, top)

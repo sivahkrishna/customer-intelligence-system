@@ -40,6 +40,10 @@ expect "predict one customer"      200 -X POST "$API/ml/models/$MODEL_ID/predict
 expect "predict: missing columns"  400 -X POST "$API/ml/models/$MODEL_ID/predict" -H "$AUTH" -H "$JSON" -d '{"customer":{"tenure":5}}'
 expect "predict: bad thresholds"   400 -X POST "$API/ml/models/$MODEL_ID/predict" -H "$AUTH" -H "$JSON" -d '{"customer":{"tenure":5},"low_threshold":0.7,"high_threshold":0.5}'
 expect "bulk predict"              200 -X POST "$API/ml/models/$MODEL_ID/bulk-predict" -H "$AUTH" -F "file=@/tmp/sample_customers.csv" -F "save_results=false"
+expect "bulk predict (saved)"       200 -X POST "$API/ml/models/$MODEL_ID/bulk-predict" -H "$AUTH" -F "file=@/tmp/sample_customers.csv" -F "save_results=true"
+expect "prediction summary"         200 "$API/ml/1/predictions/summary" -H "$AUTH"
+expect "prediction summary: model not in dataset" 404 "$API/ml/1/predictions/summary?model_id=999999" -H "$AUTH"
+expect "prediction summary: top too big" 422 "$API/ml/1/predictions/summary?top=500" -H "$AUTH"
 
 echo "--- segmentation ---"
 expect "segmentation run"          200 -X POST "$API/segmentation/1/run" -H "$AUTH" -H "$JSON" -d '{}'
@@ -56,5 +60,6 @@ expect "other user: train"         404 -X POST "$API/ml/1/train" -H "$OTHER" -H 
 expect "other user: metrics"       404 "$API/ml/models/$MODEL_ID/metrics" -H "$OTHER"
 expect "other user: predict"       404 -X POST "$API/ml/models/$MODEL_ID/predict" -H "$OTHER" -H "$JSON" -d "$CUSTOMER"
 expect "other user: segmentation"  404 "$API/segmentation/1/summary" -H "$OTHER"
+expect "other user: prediction summary" 404 "$API/ml/1/predictions/summary" -H "$OTHER"
 
 echo; echo "$FAILS check(s) failed"
