@@ -5,12 +5,13 @@ import streamlit as st
 from frontend import config
 from frontend.services.api_client import ApiClient, ApiError, AuthExpired
 
-SESSION_KEYS = ("token", "user", "active_dataset", "profiles", "risk_thresholds")
+SESSION_KEYS = ("token", "user", "active_dataset", "api_cache", "cleaning_previews", "risk_thresholds")
 DEFAULT_RISK = {"low": 0.30, "high": 0.60}
 
 
 def init_state() -> None:
-    st.session_state.setdefault("profiles", {})
+    st.session_state.setdefault("api_cache", {})
+    st.session_state.setdefault("cleaning_previews", {})
     st.session_state.setdefault("upload_counter", 0)
 
 
@@ -89,20 +90,44 @@ def fetch_active_dataset() -> dict | None:
     return dataset
 
 
-def get_profile(dataset_id: int, force: bool = False) -> dict | None:
-    """The dataset profile, fetched once and remembered, because the script reruns on every click."""
-    profiles = st.session_state.setdefault("profiles", {})
-    if force or dataset_id not in profiles:
-        with st.spinner("Analysing the dataset..."):
-            profile = safe_call(get_client().get_profile, dataset_id)
-        if profile is None:
+def require_active_dataset() -> dict:
+    """For pages that need a dataset: show a hint and stop the page if none is selected."""
+    dataset = fetch_active_dataset()
+    if dataset is None:
+        st.info("Select a dataset first on the **Datasets** page.")
+        st.page_link("pages/2_Datasets.py", label="Go to Datasets", icon="📁")
+        st.stop()
+    return dataset
+
+
+# ---- a small cache, because Streamlit reruns the page on every click ----
+def get_cached(kind: str, dataset_id: int, loader, *, spinner: str = "Loading..."):
+    """Return cached API data for (kind, dataset), calling loader(dataset_id) on a miss."""
+    cache = st.session_state.setdefault("api_cache", {})
+    key = (kind, dataset_id)
+    if key not in cache:
+        with st.spinner(spinner):
+            result = safe_call(loader, dataset_id)
+        if result is None:
             return None
-        profiles[dataset_id] = profile
-    return profiles[dataset_id]
+        cache[key] = result
+    return cache[key]
+
+
+def clear_dataset_cache(dataset_id: int) -> None:
+    """Forget everything cached for a dataset (call after anything that changes its data)."""
+    cache = st.session_state.get("api_cache", {})
+    for key in [k for k in cache if k[1] == dataset_id]:
+        cache.pop(key)
+    st.session_state.get("cleaning_previews", {}).pop(dataset_id, None)
+
+
+def get_profile(dataset_id: int) -> dict | None:
+    return get_cached("profile", dataset_id, get_client().get_profile, spinner="Analysing the dataset...")
 
 
 def drop_dataset(dataset_id: int) -> None:
-    st.session_state.get("profiles", {}).pop(dataset_id, None)
+    clear_dataset_cache(dataset_id)
     set_active_dataset(None)
 
 

@@ -113,3 +113,33 @@ class ApiClient:
     def delete_dataset(self, dataset_id: int) -> bool:
         self._request("DELETE", f"/api/datasets/{dataset_id}")
         return True
+
+        # ---- preprocessing ----
+    def clean_dataset(self, dataset_id: int, remove_duplicates: bool = True,
+                      convert_numeric_text: bool = True, drop_columns: list[str] | None = None,
+                      dry_run: bool = False) -> dict:
+        body = {
+            "remove_duplicates": remove_duplicates,
+            "convert_numeric_text": convert_numeric_text,
+            "drop_columns": drop_columns or [],
+            "dry_run": dry_run,
+        }
+        return self._request(
+            "POST", f"/api/preprocessing/{dataset_id}/clean", json=body, timeout=UPLOAD_TIMEOUT
+        ).json()
+
+    def get_cleaning_report(self, dataset_id: int) -> dict:
+        return self._request("GET", f"/api/preprocessing/{dataset_id}/report").json()
+
+    # ---- analytics ----
+    def get_overview(self, dataset_id: int) -> dict:
+        return self._request("GET", f"/api/analytics/{dataset_id}/overview").json()
+
+    def get_summary(self, dataset_id: int) -> dict:
+        return self._request("GET", f"/api/analytics/{dataset_id}/summary").json()
+
+    def get_correlation(self, dataset_id: int) -> dict:
+        return self._request("GET", f"/api/analytics/{dataset_id}/correlation").json()
+
+    def get_distributions(self, dataset_id: int) -> dict:
+        return self._request("GET", f"/api/analytics/{dataset_id}/distributions").json()

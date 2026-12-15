@@ -22,6 +22,8 @@ session.init_state()
 if session.is_logged_in():
     navigation = st.navigation([
         st.Page("pages/2_Datasets.py", title="Datasets", icon="📁", default=True),
+        st.Page("pages/3_Data_Cleaning.py", title="Data Cleaning", icon="🧹"),
+        st.Page("pages/4_Exploratory_Analysis.py", title="Exploratory Analysis", icon="🔍"),
         st.Page("pages/8_Settings.py", title="Settings", icon="⚙️"),
     ])
     render_sidebar()
